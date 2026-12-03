@@ -3,7 +3,7 @@ services:
   # Traefik Reverse Proxy
   # --------------------------------------------------------
   traefik:
-    image: traefik:v3.7
+    image: traefik:v3.8
     command:
       - "--api.insecure=true"
       - "--providers.docker=true"
