@@ -13,6 +13,7 @@ shellcheck = "0.11.0"
 jq = "1.8.2"
 vale = "3.27.0"
 mkcert = "1.4.4"
+goreleaser = "2.20"
 "go:github.com/google/go-licenses/v2" = "v2.0.1"
 
 # ==========================================
