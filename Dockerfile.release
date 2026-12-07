@@ -1,0 +1,29 @@
+# Release image built by GoReleaser (dockers_v2), see .goreleaser.yaml.
+# The binary is NOT compiled here: GoReleaser builds it beforehand and
+# places it in the build context under <os>/<arch>/kasseapparat.
+# For local image builds keep using the regular Dockerfile / docker-bake.hcl.
+FROM alpine:3.24
+
+ARG TARGETPLATFORM
+
+WORKDIR /app
+
+RUN apk add --no-cache ca-certificates bash tzdata curl && \
+    adduser -D -h /app -s /bin/bash appuser && \
+    mkdir -p /app/data && chown -R appuser:appuser /app
+
+COPY --chown=appuser:appuser --chmod=0755 $TARGETPLATFORM/kasseapparat /app/kasseapparat
+COPY THIRD-PARTY-NOTICES.md /app/THIRD-PARTY-NOTICES.md
+
+USER appuser
+
+VOLUME [ "/app/data" ]
+
+ENV APP_PORT=8080
+EXPOSE ${APP_PORT}
+
+ENTRYPOINT ["/app/kasseapparat"]
+CMD ["serve"]
+
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=5s \
+  CMD curl -fsS http://localhost:${APP_PORT}/health > /dev/null || exit 1
