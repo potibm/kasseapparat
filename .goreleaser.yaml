@@ -1,0 +1,112 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+#
+# Builds the release binaries and the multi-arch container image.
+# Local dry run (no push, no release): goreleaser release --snapshot --clean
+version: 2
+project_name: kasseapparat
+
+# `mise run build` already uses ./dist, keep GoReleaser out of its way.
+dist: dist/release
+
+before:
+  hooks:
+    # Build the frontend and place it where `//go:embed assets` expects it.
+    - npm --prefix frontend ci
+    - npm --prefix frontend run build -- --outDir ./build -m production
+    - mkdir -p backend/cmd/assets
+    - cp -r frontend/build/. backend/cmd/assets/
+
+builds:
+  - id: kasseapparat
+    dir: backend
+    main: .
+    binary: kasseapparat
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/potibm/kasseapparat/cmd.Version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - THIRD-PARTY-NOTICES.md
+
+checksum:
+  name_template: checksums.txt
+
+# SPDX SBOM per archive (needs syft on PATH).
+sboms:
+  - artifacts: archive
+
+# Keyless cosign signature of checksums.txt, which covers every archive.
+signs:
+  - cmd: cosign
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - --yes
+    artifacts: checksum
+
+dockers_v2:
+  - id: kasseapparat
+    ids: [kasseapparat]
+    images:
+      - ghcr.io/potibm/kasseapparat
+    # Prereleases (X.Y.Z-alpha.N) only get their exact version tag;
+    # empty tag templates are skipped.
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}{{ .Major }}.{{ .Minor }}{{ end }}"
+      - "{{ if not .Prerelease }}{{ .Major }}{{ end }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    dockerfile: Dockerfile.release
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    extra_files:
+      - THIRD-PARTY-NOTICES.md
+    labels:
+      org.opencontainers.image.title: Kasseapparat
+      org.opencontainers.image.description: A POS system for demoparties
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.authors: potibm
+      org.opencontainers.image.url: https://github.com/potibm/kasseapparat
+      org.opencontainers.image.source: https://github.com/potibm/kasseapparat
+      org.opencontainers.image.documentation: https://github.com/potibm/kasseapparat/tree/main/doc
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.created: "{{ .Date }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+    annotations:
+      org.opencontainers.image.title: Kasseapparat
+      org.opencontainers.image.description: A POS system for demoparties
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.authors: potibm
+      org.opencontainers.image.url: https://github.com/potibm/kasseapparat
+      org.opencontainers.image.source: https://github.com/potibm/kasseapparat
+      org.opencontainers.image.documentation: https://github.com/potibm/kasseapparat/tree/main/doc
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.created: "{{ .Date }}"
+
+# semantic-release owns the GitHub release and its notes;
+# GoReleaser only attaches the assets to the existing release.
+changelog:
+  disable: true
+
+release:
+  mode: keep-existing
+  replace_existing_artifacts: true
+  prerelease: auto
