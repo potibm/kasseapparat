@@ -66,16 +66,15 @@ func (r *Repository) CreateReaderCheckout(
 	description, affiliateTransactionID string,
 	returnURL *string,
 ) (*uuid.UUID, error) {
-	amountStruct := sumup.CreateCheckoutRequestTotalAmount{
-		Currency:  r.service.PaymentCurrency,
-		Value:     getValueFromDecimal(amount, r.service.PaymentMinorUnit), // Example amount in cents (10.00 EUR)
-		MinorUnit: int(r.service.PaymentMinorUnit),
+	amountStruct := sumup.CreateReaderCheckoutRequestTotalAmount{
+		Currency: r.service.PaymentCurrency,
+		Value:    getValueFromDecimal(amount, r.service.PaymentMinorUnit), // Example amount in cents (10.00 EUR)
 	}
 
-	var affiliateNullable *sumupnullable.Field[sumup.CreateCheckoutRequestAffiliate]
+	var affiliateNullable *sumupnullable.Field[sumup.CreateReaderCheckoutRequestAffiliate]
 
 	if affiliateTransactionID != "" {
-		affiliate := sumup.CreateCheckoutRequestAffiliate{
+		affiliate := sumup.CreateReaderCheckoutRequestAffiliate{
 			AppID:                r.service.ApplicationID,
 			Key:                  r.service.AffiliateKey,
 			ForeignTransactionID: &affiliateTransactionID,
@@ -83,14 +82,14 @@ func (r *Repository) CreateReaderCheckout(
 		affiliateNullable = sumupnullable.Value(affiliate)
 	}
 
-	body := sumup.ReadersCreateCheckoutParams{
+	body := sumup.ReaderCheckoutsCreateParams{
 		TotalAmount: amountStruct,
 		Description: &description,
 		Affiliate:   affiliateNullable,
 		ReturnURL:   returnURL,
 	}
 
-	response, err := r.service.Client.Readers.CreateCheckout(
+	response, err := r.service.Client.Readers.Checkouts.Create(
 		context.Background(),
 		r.service.MerchantCode,
 		readerID,
@@ -115,7 +114,7 @@ func getValueFromDecimal(value decimal.Decimal, minorUnit int32) int {
 }
 
 func (r *Repository) CreateReaderTerminateAction(readerID string) error {
-	return r.service.Client.Readers.TerminateCheckout(context.Background(), r.service.MerchantCode, readerID)
+	return r.service.Client.Readers.Checkouts.Terminate(context.Background(), r.service.MerchantCode, readerID)
 }
 
 func (r *Repository) DeleteReader(readerID string) error {
